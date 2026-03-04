@@ -1,205 +1,170 @@
 import requests
-import feedparser
-from datetime import datetime, timezone, timedelta
 import re
+import logging
+from typing import Optional, List
+from pydantic import BaseModel
 from youtube_transcript_api import YouTubeTranscriptApi
-from youtube_transcript_api._errors import (TranscriptsDisabled, NoTranscriptFound)
-from youtube_transcript_api.formatters import TextFormatter
+from youtube_transcript_api._errors import (
+    TranscriptsDisabled, 
+    NoTranscriptFound, 
+    VideoUnavailable, 
+    InvalidVideoId
+)
 
-def extract_channel_id_from_url(url: str) -> str:
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class ChannelVideo(BaseModel):
     """
-    Attempts to extract or resolve a YouTube Channel ID (UC...) from a given URL or name.
+    Represents a YouTube channel video with its metadata.
     """
-    # 1. Direct channel ID pattern
-    match = re.search(r'(UC[\w-]{22})', url)
-    if match:
-        return match.group(1)
+    video_id: str
+    title: str
+    description: Optional[str] = None
+    duration_seconds: Optional[int] = None
+    is_live: bool = False
+    is_vod: bool = False
+    url: str
+    error: Optional[str] = None
 
-    # 2. Try fetching the page to resolve a handle or custom name to a channel ID
-    # URLs like https://www.youtube.com/@AndrejKarpathy or https://www.youtube.com/c/LexFridman
-    if not url.startswith('http'):
-        # Assume it's a handle
-        url = f"https://www.youtube.com/@{url.lstrip('@')}"
-
-    try:
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        
-        # Search for the channelId in the page source
-        # 1. Look for canonical link
-        match = re.search(r'canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"', response.text)
-        if match:
-            return match.group(1)
-            
-        # 2. Look for RSS link
-        match = re.search(r'rel="alternate" type="application/rss\+xml" title="RSS" href="https://www\.youtube\.com/feeds/videos\.xml\?channel_id=(UC[\w-]{22})"', response.text)
-        if match:
-            return match.group(1)
-            
-        # 3. Look for script tag
-        match = re.search(r'"channelId":"(UC[\w-]{22})"', response.text)
-        if match:
-            return match.group(1)
-            
-    except requests.RequestException:
-        pass
-
-    raise ValueError(f"Could not resolve Channel ID for: {url}")
-
-
-
-def get_latest_videos(channel_id: str) -> list:
+class Transcript(BaseModel):
     """
-    Fetches the latest videos for a given channel ID using YouTube's RSS feed.
+    Represents the full transcript text of a YouTube video.
+    """
+    text: str
+
+class YouTubeScraper:
+    """
+    A utility class for scraping YouTube video metadata and transcripts
+    without using the official YouTube Data API.
     """
 
-    rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+    def __init__(self, timeout: int = 10):
+        """
+        Initializes the YouTubeScraper.
 
-    headers = {
-        "User-Agent": "Mozilla/5.0",
-        "Accept": "application/xml",
-    }
+        Args:
+            timeout (int): Timeout for HTTP requests in seconds.
+        """
+        self.timeout = timeout
+        self.headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
 
-    response = requests.get(rss_url, headers=headers, timeout=10)
+    def get_video_metadata(self, video_id: str) -> ChannelVideo:
+        """
+        Extracts video metadata including title, description, and status.
 
-    if response.status_code != 200:
-        raise ValueError(
-            f"RSS request failed for channel {channel_id} "
-            f"with status code {response.status_code}"
-        )
+        Args:
+            video_id (str): The 11-character YouTube video ID.
 
-    feed = feedparser.parse(response.content)
-
-    if feed.bozo:
-        raise ValueError(
-            f"RSS parsing error for channel {channel_id}: "
-            f"{feed.bozo_exception}"
-        )
-
-    if not feed.entries:
-        raise ValueError(
-            f"RSS returned no entries for channel: {channel_id}"
-        )
-
-    return feed.entries
-
-
-def filter_recent_videos(entries: list, hours: int = 24) -> list:
-    """
-    Filters entries to only include those published within the last specified hours.
-    """
-    recent_videos = []
-    now = datetime.now(timezone.utc)
-    cutoff_time = now - timedelta(hours=hours)
-
-    for entry in entries:
-        if hasattr(entry, 'published_parsed') and entry.published_parsed:
-            # feedparser returns a time.struct_time, convert it to datetime
-            from time import mktime
-            dt = datetime.fromtimestamp(mktime(entry.published_parsed), tz=timezone.utc)
-            
-            if dt >= cutoff_time:
-                recent_videos.append(entry)
-
-    return recent_videos
-
-
-def extract_video_id(url: str) -> str:
-    """
-    Extracts the video ID from a standard YouTube URL.
-    """
-    match = re.search(r'(?:v=|\/)([0-9A-Za-z_-]{11}).*', url)
-    if match:
-        return match.group(1)
-    raise ValueError(f"Could not extract video ID from URL: {url}")
-
-
-def get_transcript(video_id: str) -> str:
-    try:
-        api = YouTubeTranscriptApi()
-        transcript_list = api.list(video_id)
-
+        Returns:
+            ChannelVideo: A Pydantic model containing video metadata.
+        """
+        url = f"https://www.youtube.com/watch?v={video_id}"
         try:
-            transcript = transcript_list.find_transcript(['en'])
-        except NoTranscriptFound:
-            transcript = transcript_list.find_generated_transcript(['en'])
+            response = requests.get(url, headers=self.headers, timeout=self.timeout)
+            response.raise_for_status()
+            html = response.text
 
-        fetched = transcript.fetch()
-        return " ".join([snippet.text for snippet in fetched])
+            # Extract Title
+            title_match = re.search(r'<meta name="title" content="([^"]+)">', html)
+            title = title_match.group(1) if title_match else "Unknown Title"
 
-    except Exception as e:
-        return f"[Error: {str(e)}]"
+            # Extract Description
+            description_match = re.search(r'<meta name="description" content="([^"]+)">', html)
+            description = description_match.group(1) if description_match else ""
 
+            # Check if Live or VOD (Past Livestream)
+            is_live = '"isLive":true' in html
+            is_vod = '"isLiveContent":true' in html and not is_live
 
-def process_youtube_channels(channels: list) -> dict:
-    """
-    Main pipeline:
-    1. Iterates over channels
-    2. Resolves ID
-    3. Fetches RSS
-    4. Filters 24h
-    5. Retrieves transcripts
-    6. Returns structured data
-    """
-    result = {}
+            # Extract Duration (if available in ytInitialData)
+            duration_match = re.search(r'"approxDurationMs":"(\d+)"', html)
+            duration_seconds = int(duration_match.group(1)) // 1000 if duration_match else None
 
-    for channel_input in channels:
-        channel_data = {"videos": []}
-        
-        try:
-            # 1. Resolve Channel ID
-            channel_id = extract_channel_id_from_url(channel_input)
-            
-            # 2. Fetch RSS
-            entries = get_latest_videos(channel_id)
-            
-            # Get channel name from the first entry if available (fallback to input)
-            channel_name = entries[0].author if entries else channel_input
-            
-            # 3. Filter last 24 hours
-            recent_entries = filter_recent_videos(entries, hours=24)
-            
-            # 4. Process each recent video
-            for entry in recent_entries:
-                video_url = entry.link
-                title = entry.title
-                published_at = entry.published
-                
-                try:
-                    video_id = extract_video_id(video_url)
-                    # 5. Get Transcript
-                    transcript = get_transcript(video_id)
-                except Exception as e:
-                    transcript = f"[Error: Failed to process video ID: {str(e)}]"
-                
-                channel_data["videos"].append({
-                    "title": title,
-                    "video_url": video_url,
-                    "published_at": published_at,
-                    "transcript": transcript
-                })
-                
-            result[channel_name] = channel_data
-            
+            return ChannelVideo(
+                video_id=video_id,
+                title=title,
+                description=description,
+                duration_seconds=duration_seconds,
+                is_live=is_live,
+                is_vod=is_vod,
+                url=url
+            )
+
+        except requests.RequestException as e:
+            logger.error(f"Error fetching metadata for {video_id}: {e}")
+            return ChannelVideo(
+                video_id=video_id,
+                title="Error",
+                url=url,
+                error=f"Request failed: {str(e)}"
+            )
         except Exception as e:
-            # If the whole channel processing fails, output structured error
-            result[channel_input] = {
-                "error": str(e),
-                "videos": []
-            }
+            logger.error(f"Unexpected error parsing metadata for {video_id}: {e}")
+            return ChannelVideo(
+                video_id=video_id,
+                title="Error",
+                url=url,
+                error=f"Parsing failed: {str(e)}"
+            )
 
-    return result
+    def get_transcript(self, video_id: str, languages: List[str] = ['en']) -> Transcript:
+        """
+        Retrieves the transcript of a video.
 
-# Simple test block (only runs if executed directly)
+        Args:
+            video_id (str): The YouTube video ID.
+            languages (List[str]): List of language codes to try.
+
+        Returns:
+            Transcript: A Pydantic model containing the transcript text.
+        """
+        try:
+            api = YouTubeTranscriptApi()
+            transcript_list = api.list(video_id)
+            
+            # Try to find a manual or generated transcript in the requested languages
+            try:
+                transcript = transcript_list.find_transcript(languages)
+            except NoTranscriptFound:
+                # Fallback to generated if manual not found
+                transcript = transcript_list.find_generated_transcript(languages)
+            
+            data = transcript.fetch()
+            text = " ".join([item['text'] for item in data])
+            return Transcript(text=text)
+
+        except (TranscriptsDisabled, NoTranscriptFound):
+            logger.warning(f"Transcripts are disabled or not found for video: {video_id}")
+            return Transcript(text="[Error: Transcripts are disabled or not available for this video.]")
+        except (VideoUnavailable, InvalidVideoId):
+            logger.error(f"Video unavailable or invalid ID: {video_id}")
+            return Transcript(text=f"[Error: Video {video_id} is unavailable or the ID is invalid.]")
+        except Exception as e:
+            logger.error(f"Unexpected error retrieving transcript for {video_id}: {e}")
+            return Transcript(text=f"[Error: An unexpected error occurred: {str(e)}]")
+
+    def get_vod_info(self, video_id: str) -> ChannelVideo:
+        """
+        Specific helper to check VOD status and metadata.
+
+        Args:
+            video_id (str): The YouTube video ID.
+
+        Returns:
+            ChannelVideo: A Pydantic model containing video metadata.
+        """
+        return self.get_video_metadata(video_id)
+
+
 if __name__ == "__main__":
-    import json
-    
-    # Test inputs (using handles and direct URLs)
-    test_channels = [
-        # "https://www.youtube.com/channel/UCbXgNpp0jedKWcQiULLbDTA" # Example channel ID
-        "https://www.youtube.com/@TODAY"
-    ]
-    
-    print(f"Testing YouTube Service pipeline for: {test_channels}")
-    output = process_youtube_channels(test_channels)
-    print(json.dumps(output, indent=2))
+    scraper = YouTubeScraper()
+    video_id = "dQw4w9WgXcQ"
+    metadata = scraper.get_video_metadata(video_id)
+    print(metadata)
+    transcript:Transcript = scraper.get_transcript(video_id)
+    print(transcript.text)

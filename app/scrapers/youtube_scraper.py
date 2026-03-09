@@ -1,6 +1,7 @@
 import requests
 import re
 import logging
+import datetime
 from typing import Optional, List
 from pydantic import BaseModel
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -52,6 +53,65 @@ class YouTubeScraper:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
             "Accept-Language": "en-US,en;q=0.9",
         }
+
+    def get_videos(self, channel_id: str, start_time: datetime, end_time: datetime) -> List[ChannelVideo]:
+        """
+        Fetches videos from a channel's RSS feed within a specified timeframe.
+
+        Args:
+            channel_id (str): The YouTube channel ID.
+            start_time (datetime): Start datetime (inclusive).
+            end_time (datetime): End datetime (inclusive).
+
+        Returns:
+            List[ChannelVideo]: List of videos found in the timeframe.
+        """
+        import xml.etree.ElementTree as ET
+        from datetime import datetime, timezone
+        import requests
+
+        # Ensure start_time and end_time are timezone-aware
+        if start_time.tzinfo is None:
+            start_time = start_time.replace(tzinfo=timezone.utc)
+        if end_time.tzinfo is None:
+            end_time = end_time.replace(tzinfo=timezone.utc)
+
+        rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+        videos: List[ChannelVideo] = []
+
+        try:
+            response = requests.get(rss_url, headers=self.headers, timeout=self.timeout)
+            response.raise_for_status()
+            
+            root = ET.fromstring(response.content)
+            # Atom namespace
+            ns = {'atom': 'http://www.w3.org/2005/Atom'}
+            
+            for entry in root.findall('atom:entry', ns):
+                title_elem = entry.find('atom:title', ns)
+                link_elem = entry.find('atom:link', ns)
+                id_elem = entry.find('atom:id', ns)
+                published_elem = entry.find('atom:published', ns)
+
+                if any(elem is None for elem in [title_elem, link_elem, id_elem, published_elem]):
+                    continue
+
+                title = title_elem.text
+                link = link_elem.attrib['href']
+                video_id = id_elem.text.split(':')[-1]
+                published_text = published_elem.text
+                published_at = datetime.fromisoformat(published_text.replace('Z', '+00:00'))
+
+                if start_time <= published_at <= end_time:
+                    videos.append(ChannelVideo(
+                        video_id=video_id,
+                        title=title,
+                        url=link
+                    ))
+        except Exception as e:
+            logger.error(f"Error fetching RSS for channel {channel_id}: {e}")
+
+        return videos
 
     def get_video_metadata(self, video_id: str) -> ChannelVideo:
         """

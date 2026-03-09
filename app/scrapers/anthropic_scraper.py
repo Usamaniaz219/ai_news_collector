@@ -206,6 +206,30 @@ class AnthropicScraper:
                 
         return articles
 
+    def get_articles(self, start_date: datetime, end_date: datetime) -> List[AnthropicArticle]:
+        """
+        Fetches articles from the RSS feed that fall within the specified timeframe.
+
+        Args:
+            start_date (datetime): The start datetime (inclusive).
+            end_date (datetime): The end datetime (inclusive).
+
+        Returns:
+            List[AnthropicArticle]: Parsed articles published within the timeframe.
+        """
+        # Ensure start_date and end_date are timezone-aware
+        if start_date.tzinfo is None:
+            start_date = start_date.replace(tzinfo=timezone.utc)
+        if end_date.tzinfo is None:
+            end_date = end_date.replace(tzinfo=timezone.utc)
+
+        all_articles = self.fetch_articles()
+        filtered_articles = [
+            article for article in all_articles 
+            if start_date <= article.published_at <= end_date
+        ]
+        return filtered_articles
+
     def get_articles_by_hours(self, hours: int) -> List[AnthropicArticle]:
         """
         Fetches articles published within the last N hours.

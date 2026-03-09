@@ -1,0 +1,75 @@
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Any
+
+from config import YOUTUBE_CHANNELS
+from scrapers.youtube_scraper import YouTubeScraper
+from scrapers.anthropic_scraper import AnthropicScraper
+from scrapers.openai_scraper import OpenAIScraper
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+def run_scrapers(hours_back: int = 24) -> Dict[str, List[Any]]:
+    """
+    Orchestrates all scrapers and collects results from a specific timeframe.
+
+    Args:
+        hours_back (int): The number of hours to look back for content. Defaults to 24.
+
+    Returns:
+        Dict[str, List[Any]]: A dictionary containing results from each scraper.
+    """
+    end_time = datetime.now(timezone.utc)
+    start_time = end_time - timedelta(hours=hours_back)
+
+    logger.info(f"Starting scraping pipeline. Timeframe: {start_time} to {end_time}")
+
+    results = {
+        "youtube": [],
+        "anthropic": [],
+        "openai": []
+    }
+
+    # 1. YouTube Scraper
+    try:
+        logger.info("Running YouTube Scraper...")
+        yt_scraper = YouTubeScraper()
+        for channel_id in YOUTUBE_CHANNELS:
+            logger.info(f"Fetching videos for channel: {channel_id}")
+            channel_videos = yt_scraper.get_videos(channel_id, start_time, end_time)
+            results["youtube"].extend(channel_videos)
+    except Exception as e:
+        logger.error(f"YouTube Scraper failed: {e}")
+
+    # 2. Anthropic Scraper
+    try:
+        logger.info("Running Anthropic Scraper...")
+        ant_scraper = AnthropicScraper()
+        results["anthropic"] = ant_scraper.get_articles(start_time, end_time)
+    except Exception as e:
+        logger.error(f"Anthropic Scraper failed: {e}")
+
+    # 3. OpenAI Scraper
+    try:
+        logger.info("Running OpenAI Scraper...")
+        # Use a default RSS URL if not provided
+        oi_scraper = OpenAIScraper("https://openai.com/news/rss.xml")
+        results["openai"] = oi_scraper.get_articles(start_time, end_time)
+    except Exception as e:
+        logger.error(f"OpenAI Scraper failed: {e}")
+
+    logger.info("Scraping pipeline completed.")
+    total_count = sum(len(v) for v in results.values())
+    logger.info(f"Total items collected: {total_count}")
+
+    return results
+
+if __name__ == "__main__":
+    # Simple test run
+    collected_data = run_scrapers(hours_back=24)
+    for source, items in collected_data.items():
+        print(f"\n--- {source.upper()} ({len(items)} items) ---")
+        for item in items:
+            print(f"- {getattr(item, 'title', 'Untitled')}")

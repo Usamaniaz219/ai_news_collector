@@ -6,6 +6,7 @@ from config import YOUTUBE_CHANNELS
 from scrapers.youtube_scraper import YouTubeScraper
 from scrapers.anthropic_scraper import AnthropicScraper
 from scrapers.openai_scraper import OpenAIScraper
+from database import repository
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -63,6 +64,22 @@ def run_scrapers(hours_back: int = 24) -> Dict[str, List[Any]]:
     logger.info("Scraping pipeline completed.")
     total_count = sum(len(v) for v in results.values())
     logger.info(f"Total items collected: {total_count}")
+
+    # 4. Store in Database
+   
+    
+    logger.info("Storing results in database...")
+    
+    for video in results["youtube"]:
+        repository.create_youtube_video(video)
+
+    for article in results["anthropic"]:
+        repository.create_anthropic_article(article)
+
+    for article in results["openai"]:
+        repository.create_openai_article(article)
+
+    logger.info("Database storage completed.")
 
     return results
 

@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from docling.document_converter import DocumentConverter
 from docling.datamodel.base_models import DocumentStream
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+from bs4 import BeautifulSoup
+from docling.datamodel.base_models import InputFormat
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -137,7 +139,7 @@ class AnthropicScraper:
                         continue
 
                     summary = desc_elem.text.strip() if (desc_elem is not None and desc_elem.text) else None
-
+                    print("summary",summary)
                     article = AnthropicArticle(
                         title=title,
                         link=link,
@@ -159,6 +161,7 @@ class AnthropicScraper:
     def enrich_with_markdown(self, articles: List[AnthropicArticle]) -> List[AnthropicArticle]:
         """
         Iterates over the provided articles, fetches their content, and populates markdown_content.
+        Uses specific selectors for Anthropic blog to ensure high quality content.
         """
         converter = DocumentConverter()
         
@@ -190,19 +193,40 @@ class AnthropicScraper:
                     logger.error(f"Could not retrieve content for {article.link}")
                     continue
 
-                # Use DocumentStream to pass the content to Docling
-                doc_stream = DocumentStream(
-                    name=article.link,
-                    stream=io.BytesIO(content)
-                )
+                # Parse HTML and target specific container for cleaner extraction
+                soup = BeautifulSoup(content, 'html.parser')
                 
+                # List of potential selectors for the main content
+                selectors = [
+                    'div[class*="Post-module--post-content"]',
+                    'article',
+                    'main',
+                    '.post-content'
+                ]
+                
+                main_container = None
+                for selector in selectors:
+                    main_container = soup.select_one(selector)
+                    if main_container:
+                        logger.info(f"Found content with selector: {selector}")
+                        break
+                
+                # If no specific container found, use the whole body or article content
+                target_html = str(main_container) if main_container else content.decode('utf-8', errors='ignore')
+
                 logger.info(f"Converting with Docling: {article.title}")
-                result = converter.convert(doc_stream)
+                result = converter.convert_string(target_html, format=InputFormat.HTML)
                 article.markdown_content = result.document.export_to_markdown()
+                
+                if not article.markdown_content or len(article.markdown_content.strip()) < 50:
+                    logger.warning(f"Extracted content too short for {article.title}, attempting full page conversion.")
+                    result_full = converter.convert_string(content.decode('utf-8', errors='ignore'), format=InputFormat.HTML)
+                    article.markdown_content = result_full.document.export_to_markdown()
+
                 logger.info(f"Conversion successful for: {article.title}")
             except Exception as e:
-                logger.error(f"Failed to convert {article.link} to markdown: {e}")
-                article.markdown_content = None
+                logger.error(f"Failed to convert {article.link} to markdown: {str(e)}")
+                article.markdown_content = f"Content extraction failed: {str(e)}"
                 
         return articles
 
@@ -228,6 +252,10 @@ class AnthropicScraper:
             article for article in all_articles 
             if start_date <= article.published_at <= end_date
         ]
+        
+        if filtered_articles:
+            logger.info(f"Enriching {len(filtered_articles)} articles with markdown.")
+            return self.enrich_with_markdown(filtered_articles)
         return filtered_articles
 
     def get_articles_by_hours(self, hours: int) -> List[AnthropicArticle]:

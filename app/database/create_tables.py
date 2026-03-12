@@ -1,20 +1,37 @@
 import logging
-from session import engine
-from models import Base
+from sqlalchemy import text
+try:
+    from database.session import engine
+    from database.models import Base
+except ImportError:
+    from session import engine
+    from models import Base
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 def init_db():
     """
-    Creates all tables in the database.
+    Creates all tables in the database and adds missing columns.
     """
     logger.info("Initializing database tables...")
     try:
+        # Create tables that don't exist
         Base.metadata.create_all(bind=engine)
-        logger.info("Database tables created successfully.")
+        
+        # Add transcript column to youtube_videos if it doesn't exist
+        with engine.begin() as conn:
+            # Check if transcript column exists
+            query = text("SELECT column_name FROM information_schema.columns WHERE table_name='youtube_videos' AND column_name='transcript'")
+            result = conn.execute(query)
+            if not result.fetchone():
+                logger.info("Adding 'transcript' column to 'youtube_videos' table...")
+                conn.execute(text("ALTER TABLE youtube_videos ADD COLUMN transcript TEXT"))
+        
+        logger.info("Database initialization completed successfully.")
     except Exception as e:
-        logger.error(f"Failed to create database tables: {e}")
+        logger.error(f"Failed to initialize database: {e}")
+        raise e
 
 if __name__ == "__main__":
     init_db()

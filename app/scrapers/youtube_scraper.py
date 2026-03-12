@@ -12,6 +12,12 @@ from youtube_transcript_api._errors import (
     InvalidVideoId
 )
 
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+import requests
+
+
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -23,9 +29,11 @@ class ChannelVideo(BaseModel):
     video_id: str
     title: str
     description: Optional[str] = None
+    transcript: Optional[str] = None
     duration_seconds: Optional[int] = None
     is_live: bool = False
     is_vod: bool = False
+    published_at: Optional[datetime] = None  # Added published_at to the model for convenience
     url: str
     error: Optional[str] = None
 
@@ -66,9 +74,6 @@ class YouTubeScraper:
         Returns:
             List[ChannelVideo]: List of videos found in the timeframe.
         """
-        import xml.etree.ElementTree as ET
-        from datetime import datetime, timezone
-        import requests
 
         # Ensure start_time and end_time are timezone-aware
         if start_time.tzinfo is None:
@@ -103,11 +108,20 @@ class YouTubeScraper:
                 published_at = datetime.fromisoformat(published_text.replace('Z', '+00:00'))
 
                 if start_time <= published_at <= end_time:
-                    videos.append(ChannelVideo(
-                        video_id=video_id,
-                        title=title,
-                        url=link
-                    ))
+                    logger.info(f"Processing video: {video_id}")
+                    # Fetch full metadata
+                    video_metadata = self.get_video_metadata(video_id)
+                    video_metadata.published_at = published_at
+                    
+                    # Fetch transcript
+                    transcript_obj = self.get_transcript(video_id)
+                    # If transcript has error message, set to None as per requirements
+                    if transcript_obj.text.startswith("[Error:"):
+                        video_metadata.transcript = None
+                    else:
+                        video_metadata.transcript = transcript_obj.text
+                    
+                    videos.append(video_metadata)
         except Exception as e:
             logger.error(f"Error fetching RSS for channel {channel_id}: {e}")
 
@@ -133,9 +147,17 @@ class YouTubeScraper:
             title_match = re.search(r'<meta name="title" content="([^"]+)">', html)
             title = title_match.group(1) if title_match else "Unknown Title"
 
-            # Extract Description
+            # Extract Description - more robust extraction from ytInitialData if meta tag fails
+            description = ""
             description_match = re.search(r'<meta name="description" content="([^"]+)">', html)
-            description = description_match.group(1) if description_match else ""
+            if description_match:
+                description = description_match.group(1)
+            else:
+                # Fallback to searching in ytInitialData JSON structure within HTML
+                desc_pattern = r'"shortDescription":"(.*?)"'
+                desc_match = re.search(desc_pattern, html, re.DOTALL)
+                if desc_match:
+                    description = desc_match.group(1).replace('\\n', '\n').replace('\\"', '"')
 
             # Check if Live or VOD (Past Livestream)
             is_live = '"isLive":true' in html

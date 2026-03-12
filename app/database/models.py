@@ -15,6 +15,7 @@ class YouTubeVideo(Base):
     title = Column(String, nullable=False)
     url = Column(String, nullable=False)
     description = Column(Text)
+    transcript = Column(Text, nullable=True)
     duration_seconds = Column(Integer)
     is_live = Column(Boolean, default=False)
     is_vod = Column(Boolean, default=False)

@@ -18,6 +18,7 @@ def create_youtube_video(video_data) -> bool:
             title=video_data.title,
             url=video_data.url,
             description=getattr(video_data, 'description', None),
+            transcript=getattr(video_data, 'transcript', None),
             duration_seconds=getattr(video_data, 'duration_seconds', None),
             is_live=getattr(video_data, 'is_live', False),
             is_vod=getattr(video_data, 'is_vod', False),

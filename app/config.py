@@ -1,4 +1,4 @@
 # List of YouTube channel IDs to monitor
 YOUTUBE_CHANNELS = [
-    "dQw4w9WgXcQ"
+    "UCXZCJLdBC09xxGZ6gcdrc6A"
 ]

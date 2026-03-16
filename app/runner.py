@@ -7,9 +7,10 @@ from scrapers.youtube_scraper import YouTubeScraper
 from scrapers.anthropic_scraper import AnthropicScraper
 from scrapers.openai_scraper import OpenAIScraper
 from database import repository
+from database.session import SessionLocal
+from services.digest_processor import process_digest
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 def run_scrapers(hours_back: int = 24) -> Dict[str, List[Any]]:
@@ -83,9 +84,25 @@ def run_scrapers(hours_back: int = 24) -> Dict[str, List[Any]]:
 
     return results
 
+def run_digest_processor():
+    """
+    Runner function to trigger digest generation.
+    """
+    logger.info("Starting digest processor runner...")
+    db = SessionLocal()
+    try:
+        process_digest(db)
+        logger.info("Digest processor completed.")
+    except Exception as e:
+        logger.error(f"Digest processor failed: {e}")
+    finally:
+        db.close()
+
 if __name__ == "__main__":
     # Simple test run
-    collected_data = run_scrapers(hours_back=24)
+    collected_data = run_scrapers(hours_back=72)
+    run_digest_processor()
+    
     for source, items in collected_data.items():
         print(f"\n--- {source.upper()} ({len(items)} items) ---")
         for item in items:

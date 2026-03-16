@@ -1,11 +1,11 @@
 import logging
 from sqlalchemy import text
 try:
-    from database.session import engine
-    from database.models import Base
-except ImportError:
     from session import engine
     from models import Base
+except ImportError:
+    from database.session import engine
+    from database.models import Base
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

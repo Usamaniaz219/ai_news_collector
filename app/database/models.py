@@ -49,3 +49,18 @@ class AnthropicArticle(Base):
     summary = Column(Text)
     markdown_content = Column(Text)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+class Digest(Base):
+    """
+    SQLAlchemy model for accumulated digests.
+    """
+    __tablename__ = "digest"
+
+    id = Column(Integer, primary_key=True, index=True)
+    article_type = Column(String, index=True, nullable=False)
+    article_id = Column(Integer, index=True, nullable=False)
+    url = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    summary = Column(Text, nullable=False)
+    category = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

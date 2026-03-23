@@ -2,7 +2,6 @@ import json
 import logging
 from typing import Dict, Any
 from openai import OpenAI
-# import google.generativeai as genai
 from google import genai
 import config
 logger = logging.getLogger(__name__)

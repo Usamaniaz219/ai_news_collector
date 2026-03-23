@@ -9,11 +9,12 @@ from scrapers.openai_scraper import OpenAIScraper
 from database import repository
 from database.session import SessionLocal
 from services.digest_processor import process_digest
+from services.curator_processor import process_curated_feed
 
 # Configure logging
 logger = logging.getLogger(__name__)
 
-def run_scrapers(hours_back: int = 24) -> Dict[str, List[Any]]:
+def run_scrapers(hours_back: int = 48) -> Dict[str, List[Any]]:
     """
     Orchestrates all scrapers and collects results from a specific timeframe.
 
@@ -95,15 +96,34 @@ def run_digest_processor():
         logger.info("Digest processor completed.")
     except Exception as e:
         logger.error(f"Digest processor failed: {e}")
+def run_curator():
+    """
+    Runner function to execute the curator pipeline.
+    """
+    logger.info("Starting curator pipeline runner...")
+    db = SessionLocal()
+    try:
+        curated_feed = process_curated_feed(db)
+        
+        if not curated_feed.articles:
+            print("\n--- NO CURATED ARTICLES FOUND ---")
+            return
+
+        print(f"\n--- PERSONALIZED TOP {len(curated_feed.articles)} DIGEST FEED ---")
+        for i, article in enumerate(curated_feed.articles, 1):
+            print(f"{i}. [{article.score}/100] {article.title}")
+            print(f"   URL: {article.url}")
+            print(f"   Reasoning: {article.reasoning}")
+            print(f"   Summary: {article.summary[:150]}...")
+            print("-" * 30)
+            
+    except Exception as e:
+        logger.error(f"Curator pipeline failed: {e}")
     finally:
         db.close()
 
 if __name__ == "__main__":
     # Simple test run
-    collected_data = run_scrapers(hours_back=72)
-    run_digest_processor()
-    
-    for source, items in collected_data.items():
-        print(f"\n--- {source.upper()} ({len(items)} items) ---")
-        for item in items:
-            print(f"- {getattr(item, 'title', 'Untitled')}")
+    # run_scrapers(hours_back=72)
+    # run_digest_processor()
+    run_curator()

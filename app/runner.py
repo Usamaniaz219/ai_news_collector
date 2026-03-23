@@ -10,6 +10,7 @@ from database import repository
 from database.session import SessionLocal
 from services.digest_processor import process_digest
 from services.curator_processor import process_curated_feed
+from services.email_processor import generate_email
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -122,8 +123,30 @@ def run_curator():
     finally:
         db.close()
 
+def run_email_pipeline():
+    """
+    Runner function to execute the email generation pipeline.
+    """
+    logger.info("Starting email generation pipeline runner...")
+    db = SessionLocal()
+    try:
+        email_content = generate_email(db)
+        
+        print("\n" + "="*50)
+        print(f"RECIPIENT: {email_content.recipient}")
+        print(f"SUBJECT: {email_content.subject}")
+        print("="*50)
+        print(f"\n{email_content.body}")
+        print("="*50 + "\n")
+        
+    except Exception as e:
+        logger.error(f"Email pipeline failed: {e}")
+    finally:
+        db.close()
+
 if __name__ == "__main__":
     # Simple test run
     # run_scrapers(hours_back=72)
     # run_digest_processor()
     run_curator()
+    run_email_pipeline()

@@ -11,6 +11,7 @@ from database.session import SessionLocal
 from services.digest_processor import process_digest
 from services.curator_processor import process_curated_feed
 from services.email_processor import generate_email
+from services.email_sender import send_email
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -139,6 +140,15 @@ def run_email_pipeline():
         print(f"\n{email_content.body}")
         print("="*50 + "\n")
         
+        # 2. Send the Email
+        logger.info("Sending the generated email...")
+        success = send_email(email_content)
+        
+        if success:
+            logger.info("Email pipeline finished successfully.")
+        else:
+            logger.error("Email pipeline failed during delivery.")
+            
     except Exception as e:
         logger.error(f"Email pipeline failed: {e}")
     finally:

@@ -18,7 +18,7 @@ class TestEmailSender(unittest.TestCase):
         
         email_content = EmailContent(
             subject="Test Subject",
-            body="Test Body",
+            body="# Test Header\n\nTest Body",
             recipient="recipient@example.com"
         )
         
@@ -28,7 +28,14 @@ class TestEmailSender(unittest.TestCase):
         # Assert
         self.assertTrue(result)
         instance.login.assert_called_with("test@gmail.com", "password")
-        self.assertTrue(instance.send_message.called)
+        
+        # Verify send_message was called with a message containing HTML
+        sent_msg = instance.send_message.call_args[0][0]
+        self.assertEqual(sent_msg["Subject"], "Test Subject")
+        
+        # Check if alternative (HTML) was added
+        has_html = any(part.get_content_type() == 'text/html' for part in sent_msg.iter_parts())
+        self.assertTrue(has_html)
 
     @patch('smtplib.SMTP_SSL')
     def test_send_email_failure(self, mock_smtp):

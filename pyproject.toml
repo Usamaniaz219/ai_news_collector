@@ -21,4 +21,5 @@ dependencies = [
     "requests>=2.32.5",
     "sqlalchemy>=2.0.48",
     "youtube-transcript-api>=1.2.4",
+    "markdown>=3.7.0",
 ]

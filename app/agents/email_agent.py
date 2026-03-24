@@ -64,13 +64,15 @@ class EmailAgent:
 
     def _build_body(self, user_name: str, introduction: str, articles: List[RankedArticle]) -> str:
         """
-        Structures the full email body.
+        Structures the full email body as Markdown.
         """
-        body = f"Hey {user_name},\n\n{introduction}\n\nTop 5 AI News:\n\n"
+        body = f"# Hey {user_name},\n\n{introduction}\n\n## 🚀 Top 5 AI News for Today\n\n"
         
         for i, article in enumerate(articles, 1):
-            body += f"{i}. {article.title}\n"
-            body += f"   {article.summary}\n"
-            body += f"   {article.url}\n\n"
+            body += f"### {i}. {article.title}\n"
+            body += f"**Relevance Score:** {article.score}/100\n\n"
+            body += f"{article.summary}\n\n"
+            body += f"[Read the full article here]({article.url})\n\n"
+            body += "---\n\n"
             
         return body.strip()

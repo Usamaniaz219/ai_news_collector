@@ -8,7 +8,7 @@ from scrapers.anthropic_scraper import AnthropicScraper
 from scrapers.openai_scraper import OpenAIScraper
 from database import repository
 from database.session import SessionLocal
-from services.digest_processor import process_digest
+from services.digest_processor import process_digest, cleanup_old_digests
 from services.curator_processor import process_curated_feed
 from services.email_processor import generate_email
 from services.email_sender import send_email
@@ -98,6 +98,21 @@ def run_digest_processor():
         logger.info("Digest processor completed.")
     except Exception as e:
         logger.error(f"Digest processor failed: {e}")
+def run_cleanup():
+    """
+    Runner function to purge digest entries older than 48 hours.
+    Can be called standalone or is automatically triggered inside run_digest_processor.
+    """
+    logger.info("Running digest cleanup...")
+    db = SessionLocal()
+    try:
+        removed = cleanup_old_digests(db)
+        print(f"\n--- DIGEST CLEANUP: {removed} outdated entries removed ---")
+    except Exception as e:
+        logger.error(f"Cleanup failed: {e}")
+    finally:
+        db.close()
+
 def run_curator():
     """
     Runner function to execute the curator pipeline.
@@ -156,7 +171,7 @@ def run_email_pipeline():
 
 if __name__ == "__main__":
     # Simple test run
-    # run_scrapers(hours_back=72)
-    # run_digest_processor()
+    run_scrapers(hours_back=72)
+    run_digest_processor()
     run_curator()
     run_email_pipeline()

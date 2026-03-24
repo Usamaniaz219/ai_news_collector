@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone, timedelta
 from sqlalchemy.orm import Session
 from database.models import YouTubeVideo, OpenAIArticle, AnthropicArticle, Digest
 from agents.digest_agent import DigestAgent
@@ -6,10 +7,32 @@ from agents.llm_provider import LLMError
 
 logger = logging.getLogger(__name__)
 
+def cleanup_old_digests(db: Session) -> int:
+    """
+    Deletes Digest entries that are older than 48 hours.
+    
+    Returns:
+        int: Number of deleted rows.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
+    try:
+        deleted_count = db.query(Digest).filter(Digest.created_at < cutoff).delete(synchronize_session=False)
+        db.commit()
+        logger.info(f"Digest cleanup complete. Removed {deleted_count} outdated entries (older than 48 hours).")
+        return deleted_count
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Failed to clean up old digests: {e}")
+        return 0
+
 def process_digest(db: Session):
     """
-    Loops through all articles, checks if digest exists, and generates summaries.
+    Cleans up old digest entries (>48h), then loops through all articles,
+    checks if a digest exists, and generates summaries for new ones.
     """
+    # 1. Purge stale entries first
+    cleanup_old_digests(db)
+    
     agent = DigestAgent()
     
     sources = [

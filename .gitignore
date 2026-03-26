@@ -13,6 +13,4 @@ wheels/
 .env
 docker/.env
 
-# Render
-render1.yaml
 

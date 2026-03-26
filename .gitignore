@@ -12,3 +12,7 @@ wheels/
 # Environment files
 .env
 docker/.env
+
+# Render
+render.yaml
+

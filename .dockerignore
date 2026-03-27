@@ -1,0 +1,38 @@
+# Version control
+.git
+.gitignore
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local dev secrets — NEVER bake into the image
+docker/.env
+.env
+*.env
+
+# Test and CI artefacts
+tests/
+test_output.txt
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# uv lock (deps installed from pyproject.toml, lock is optional in container)
+uv.lock
+
+# Docs
+README.md

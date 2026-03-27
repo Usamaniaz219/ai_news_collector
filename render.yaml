@@ -7,13 +7,10 @@ databases:
 services:
   - type: web
     name: ai-news-collector
-    runtime: python
+    runtime: docker
     region: oregon
     plan: free
     branch: deployment
-
-    buildCommand: pip install uv && uv pip install -r pyproject.toml --system
-    startCommand: uv run main.py
 
     envVars:
       # Database (auto from Render)

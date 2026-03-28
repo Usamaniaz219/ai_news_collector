@@ -27,6 +27,13 @@ def init_db():
             if not result.fetchone():
                 logger.info("Adding 'transcript' column to 'youtube_videos' table...")
                 conn.execute(text("ALTER TABLE youtube_videos ADD COLUMN transcript TEXT"))
+            
+            # Add sent_at column to digest if it doesn't exist
+            query = text("SELECT column_name FROM information_schema.columns WHERE table_name='digest' AND column_name='sent_at'")
+            result = conn.execute(query)
+            if not result.fetchone():
+                logger.info("Adding 'sent_at' column to 'digest' table...")
+                conn.execute(text("ALTER TABLE digest ADD COLUMN sent_at TIMESTAMP WITH TIME ZONE"))
         
         logger.info("Database initialization completed successfully.")
     except Exception as e:

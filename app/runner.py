@@ -161,6 +161,9 @@ def run_email_pipeline():
         
         if success:
             logger.info("Email pipeline finished successfully.")
+            if email_content.article_ids:
+                repository.update_digest_sent_status(email_content.article_ids)
+                logger.info(f"Marked {len(email_content.article_ids)} articles as sent in the database.")
         else:
             logger.error("Email pipeline failed during delivery.")
             

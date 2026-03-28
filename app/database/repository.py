@@ -91,3 +91,24 @@ def create_anthropic_article(article_data) -> bool:
         return False
     finally:
         db.close()
+
+def update_digest_sent_status(article_ids: list[int]) -> bool:
+    """
+    Updates the sent_at timestamp for the given digest article IDs.
+    """
+    from datetime import timezone
+    db = SessionLocal()
+    try:
+        from database.models import Digest
+        db.query(Digest).filter(Digest.id.in_(article_ids)).update(
+            {Digest.sent_at: datetime.now(timezone.utc)},
+            synchronize_session=False
+        )
+        db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error updating digest sent status: {e}")
+        return False
+    finally:
+        db.close()

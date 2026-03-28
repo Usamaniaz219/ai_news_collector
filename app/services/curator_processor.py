@@ -42,9 +42,12 @@ def process_curated_feed(db: Session, hours_back: int = 192) -> CuratedFeed:
         logger.error(f"Failed to load user profile: {e}")
         return CuratedFeed(articles=[])
 
-    # 1. Fetch digest entries from last 24 hours
+    # 1. Fetch digest entries from last 24 hours that haven't been sent
     since_time = datetime.now(timezone.utc) - timedelta(hours=hours_back)
-    digest_entries = db.query(Digest).filter(Digest.created_at >= since_time).all()
+    digest_entries = db.query(Digest).filter(
+        Digest.created_at >= since_time,
+        Digest.sent_at == None
+    ).all()
 
     if not digest_entries:
         logger.warning("No digest entries found in the last 24 hours.")

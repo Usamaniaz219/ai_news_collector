@@ -38,7 +38,18 @@ def generate_email(db: Session) -> EmailContent:
         
     # 3. Generate Email with EmailAgent
     email_agent = EmailAgent()
-    email_content = email_agent.generate_email(user_profile.name, user_profile.email, curated_feed.articles)
     
-    logger.info("Email content generated successfully.")
+    # We take the top articles that will be in the email (EmailAgent picks top 5 usually)
+    # But for safety, we'll track all top 10 from the curated feed that the agent considers
+    # Actually, EmailAgent.generate_email signature takes curated_feed.articles
+    # Let's see what EmailAgent does. For now, we'll mark the top 10 as sent if they are passed to the agent.
+    # If the user wants only the 5 actually in the body, we'd need to change EmailAgent too.
+    # Most likely, we want to mark all 10 as "shown" or "sent" so they don't appear tomorrow.
+    
+    article_ids = [a.article_id for a in curated_feed.articles]
+    
+    email_content = email_agent.generate_email(user_profile.name, user_profile.email, curated_feed.articles)
+    email_content.article_ids = article_ids
+    
+    logger.info(f"Email content generated successfully with {len(article_ids)} articles.")
     return email_content

@@ -7,11 +7,9 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from pydantic import BaseModel
-from docling.document_converter import DocumentConverter
-from docling.datamodel.base_models import DocumentStream
+import html_to_markdown
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 from bs4 import BeautifulSoup
-from docling.datamodel.base_models import InputFormat
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -171,7 +169,6 @@ class OpenAIScraper:
         and populates the markdown_content field.
         Uses specific selectors for OpenAI blog to ensure high quality content.
         """
-        converter = DocumentConverter()
         
         for article in articles:
             try:
@@ -223,14 +220,12 @@ class OpenAIScraper:
                 # If no specific container found, use the whole body or article content
                 target_html = str(main_container) if main_container else content.decode('utf-8', errors='ignore')
 
-                logger.info(f"Converting with Docling: {article.title}")
-                result = converter.convert_string(target_html, format=InputFormat.HTML)
-                article.markdown_content = result.document.export_to_markdown()
+                logger.info(f"Converting with html-to-markdown: {article.title}")
+                article.markdown_content = html_to_markdown.convert(target_html)
 
                 if not article.markdown_content or len(article.markdown_content.strip()) < 50:
                     logger.warning(f"Extracted content too short for {article.title}, attempting full page conversion.")
-                    result_full = converter.convert_string(content.decode('utf-8', errors='ignore'), format=InputFormat.HTML)
-                    article.markdown_content = result_full.document.export_to_markdown()
+                    article.markdown_content = html_to_markdown.convert(content.decode('utf-8', errors='ignore'))
 
                 logger.info(f"Conversion successful for: {article.title}")
             except Exception as e:

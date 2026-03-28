@@ -4,13 +4,17 @@ from typing import List, Optional
 
 from models.curator import RankedArticle
 from models.email import EmailContent
-from agents.llm_provider import LLMProvider
+from agents.base_agent import BaseAgent
 
 logger = logging.getLogger(__name__)
 
-class EmailAgent:
+class EmailAgent(BaseAgent):
+    """
+    Agent responsible for generating the daily email digest using LLM.
+    Inherits from BaseAgent for LLM interactions.
+    """
     def __init__(self):
-        self.llm_provider = LLMProvider()
+        super().__init__()
 
     def generate_email(self, user_name: str, user_email: str, articles: List[RankedArticle]) -> EmailContent:
         """
@@ -44,18 +48,12 @@ class EmailAgent:
         )
 
         try:
-            # Reusing the provider abstraction. Note: generate_summary returns a dict, 
-            # but we need a string here. We might need a more general method in LLMProvider 
-            # or just use the existing one if it fits. 
-            # Looking at llm_provider.py, it expects JSON for 'generate_summary'.
-            # I'll use a direct call if possible or assume we can parse it.
-            # Actually, I'll add a 'generate_text' method to LLMProvider for general use.
-            
-            # For now, I'll implement a fallback and try to use the provider.
-            # If I can't modify LLMProvider easily, I'll just use a template or try to fit it.
-            # Let's check if I can add 'generate_text' to LLMProvider.
-            
-            response = self.llm_provider.generate_introduction(user_name, date_str)
+            # Reusing the provider abstraction through BaseAgent
+            response = self._call_llm(
+                system_instruction=system_prompt,
+                user_content=user_prompt,
+                response_format="text"
+            )
             return response
             
         except Exception as e:

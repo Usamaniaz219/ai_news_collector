@@ -14,10 +14,7 @@ from youtube_transcript_api._errors import (
 
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-import requests
-
-
-
+from scrapers.base_scraper import BaseScraper
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -43,24 +40,14 @@ class Transcript(BaseModel):
     """
     text: str
 
-class YouTubeScraper:
+class YouTubeScraper(BaseScraper):
     """
     A utility class for scraping YouTube video metadata and transcripts
     without using the official YouTube Data API.
     """
 
     def __init__(self, timeout: int = 10):
-        """
-        Initializes the YouTubeScraper.
-
-        Args:
-            timeout (int): Timeout for HTTP requests in seconds.
-        """
-        self.timeout = timeout
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
-            "Accept-Language": "en-US,en;q=0.9",
-        }
+        super().__init__(timeout=timeout)
 
     def get_videos(self, channel_id: str, start_time: datetime, end_time: datetime) -> List[ChannelVideo]:
         """
@@ -85,7 +72,7 @@ class YouTubeScraper:
         videos: List[ChannelVideo] = []
 
         try:
-            response = requests.get(rss_url, headers=self.headers, timeout=self.timeout)
+            response = self.session.get(rss_url, headers=self.headers, timeout=self.timeout)
             response.raise_for_status()
             
             root = ET.fromstring(response.content)
@@ -139,9 +126,9 @@ class YouTubeScraper:
         """
         url = f"https://www.youtube.com/watch?v={video_id}"
         try:
-            response = requests.get(url, headers=self.headers, timeout=self.timeout)
+            response = self.session.get(url, headers=self.headers, timeout=self.timeout)
             response.raise_for_status()
-            html = response.text
+            html = response.content.decode('utf-8', errors='ignore')
 
             # Extract Title
             title_match = re.search(r'<meta name="title" content="([^"]+)">', html)
@@ -177,7 +164,7 @@ class YouTubeScraper:
                 url=url
             )
 
-        except requests.RequestException as e:
+        except Exception as e:
             logger.error(f"Error fetching metadata for {video_id}: {e}")
             return ChannelVideo(
                 video_id=video_id,

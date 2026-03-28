@@ -8,8 +8,8 @@ from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from pydantic import BaseModel
 import html_to_markdown
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 from bs4 import BeautifulSoup
+from scrapers.base_scraper import BaseScraper
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -25,10 +25,11 @@ class AnthropicArticle(BaseModel):
     summary: Optional[str] = None
     markdown_content: Optional[str] = None
 
-class AnthropicScraper:
+class AnthropicScraper(BaseScraper):
     """
     A utility class for scraping Anthropic news articles from their RSS feed
     using standard XML parsing and robust content fetching.
+    Inherits from BaseScraper for session management and fallback capabilities.
     """
 
     def __init__(self, rss_url: str = "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml", proxies: Optional[dict] = None):
@@ -36,54 +37,15 @@ class AnthropicScraper:
         Initializes the AnthropicScraper.
 
         Args:
-            rss_url (str): The URL of the Anthropic News RSS feed (default provided).
+            rss_url (str): The URL of the Anthropic News RSS feed.
             proxies (dict, optional): Dictionary mapping protocol to proxy URL.
         """
+        super().__init__(timeout=15, proxies=proxies)
         self.rss_url = rss_url
-        self.timeout = 15
-        self.proxies = proxies
-        self.session = curl_requests.Session()
-        if proxies:
-            self.session.proxies.update(proxies)
-        
-        # Use a modern browser profile for impersonation
-        self.impersonate = "chrome124"
-        
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-            "Accept-Language": "en-US,en;q=0.9",
-        }
         
         # RSS specific headers
         self.rss_headers = self.headers.copy()
         self.rss_headers["Accept"] = "application/rss+xml, application/xml;q=0.9, */*;q=0.8"
-
-    def _fetch_with_playwright(self, url: str) -> Optional[bytes]:
-        """
-        Fallback method to fetch content using Playwright when standard requests fail.
-        """
-        logger.info(f"Attempting Playwright fallback for: {url}")
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
-                context = browser.new_context(user_agent=self.headers["User-Agent"])
-                page = context.new_page()
-                
-                response = page.goto(url, wait_until="networkidle", timeout=self.timeout * 1000)
-                
-                if response and response.status == 200:
-                    content = page.content().encode('utf-8')
-                    browser.close()
-                    return content
-                else:
-                    status = response.status if response else "No response"
-                    logger.error(f"Playwright fallback failed for {url} with status: {status}")
-                    browser.close()
-                    return None
-        except Exception as e:
-            logger.error(f"Error in Playwright fallback for {url}: {e}")
-            return None
 
     def fetch_articles(self) -> List[AnthropicArticle]:
         """

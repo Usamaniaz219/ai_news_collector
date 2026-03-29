@@ -33,8 +33,19 @@ class DigestAgent:
 
         combined_content = "\n\n".join(content_parts)
         
-        if not combined_content.strip():
-            logger.warning("No content available to summarize.")
+        # Gracefully handle known scrape failures to prevent hallucinated LLM summaries
+        is_error_state = False
+        if title == "Error":
+            is_error_state = True
+        elif not combined_content.strip():
+            is_error_state = True
+        elif "Content extraction failed" in combined_content:
+            is_error_state = True
+        elif "[Error:" in combined_content or "Error: Transcripts are disabled" in combined_content:
+            is_error_state = True
+            
+        if is_error_state:
+            logger.warning(f"Scrape error detected for {title}. Bypassing LLM summarization.")
             return {
                 "title": title,
                 "summary": "Content extraction failed or no content available.",

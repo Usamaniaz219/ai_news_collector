@@ -58,6 +58,10 @@ def process_curated_feed(db: Session, hours_back: int = 192) -> CuratedFeed:
     # 2. Prepare data for CuratorAgent
     articles_data = []
     for entry in digest_entries:
+        # Prevent scraped errors from being evaluated or included in the final feed
+        if entry.category == "Error" or entry.title == "Error":
+            continue
+            
         articles_data.append({
             "article_id": entry.article_id,
             "article_type": entry.article_type,

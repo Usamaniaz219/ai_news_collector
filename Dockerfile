@@ -28,6 +28,9 @@ RUN pip install --no-cache-dir uv \
 # Install FastAPI + Uvicorn (web server — not in pyproject.toml yet)
 RUN pip install --no-cache-dir fastapi uvicorn[standard]
 
+# Install Playwright Chromium browser and necessary OS dependencies
+RUN playwright install --with-deps chromium
+
 # ─── Copy application source ──────────────────────────────────────────────────
 COPY main.py ./
 COPY app/ ./app/

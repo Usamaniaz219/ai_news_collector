@@ -3,6 +3,7 @@ import os
 import sys
 import threading
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks
 from fastapi.responses import JSONResponse
 
@@ -18,10 +19,22 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # --- FastAPI App ---
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize the database on startup
+    try:
+        from app.database.create_tables import init_db
+        init_db()
+        logger.info("Database initialized successfully at startup.")
+    except Exception as e:
+        logger.error(f"Error initializing DB on startup: {e}")
+    yield
+
 app = FastAPI(
     title="AI News Collector",
     description="Automated AI news aggregation, digest, and email pipeline.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Track whether a pipeline run is currently in progress

@@ -1,0 +1,47 @@
+databases:
+  - name: ai-news-db
+    plan: free
+    databaseName: ai_news_db
+    region: oregon
+
+services:
+  - type: worker
+    name: ai-news-collector
+    runtime: python
+    region: oregon
+    plan: free
+    branch: deployment
+
+    buildCommand: pip install uv && uv pip install -r pyproject.toml --system
+    startCommand: uv run main.py
+
+    envVars:
+      # Database (auto from Render)
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-news-db
+          property: connectionString
+
+      # LLM configuration
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+
+      # API Keys (set manually in Render dashboard)
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+      # Email / SMTP configuration
+      - key: SMTP_SERVER
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USERNAME
+        value: usama@zoneomics.com
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: RECIPIENT_EMAIL
+        value: usamaniaz219@gmail.com

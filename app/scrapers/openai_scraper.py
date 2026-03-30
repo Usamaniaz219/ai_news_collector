@@ -7,11 +7,9 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from pydantic import BaseModel
-from docling.document_converter import DocumentConverter
-from docling.datamodel.base_models import DocumentStream
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+import html_to_markdown
 from bs4 import BeautifulSoup
-from docling.datamodel.base_models import InputFormat
+from scrapers.base_scraper import BaseScraper
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -27,10 +25,11 @@ class OpenAIArticle(BaseModel):
     summary: Optional[str] = None
     markdown_content: Optional[str] = None
 
-class OpenAIScraper:
+class OpenAIScraper(BaseScraper):
     """
     A utility class for scraping OpenAI news articles from their official RSS feed
     using standard XML parsing, avoiding heavy HTML scraping.
+    Inherits from BaseScraper for session management and fallback capabilities.
     """
 
     def __init__(self, rss_url: str, proxies: Optional[dict] = None):
@@ -41,54 +40,12 @@ class OpenAIScraper:
             rss_url (str): The URL of the OpenAI News RSS feed.
             proxies (dict, optional): Dictionary mapping protocol to proxy URL.
         """
+        super().__init__(timeout=15, proxies=proxies)
         self.rss_url = rss_url
-        self.timeout = 15
-        self.proxies = proxies
-        self.session = curl_requests.Session()
-        if proxies:
-            self.session.proxies.update(proxies)
-        
-        # Use a modern browser profile for impersonation
-        self.impersonate = "chrome124"
-        
-        self.headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-            "Accept-Language": "en-US,en;q=0.9",
-        }
         
         # RSS specific accept header
         self.rss_headers = self.headers.copy()
         self.rss_headers["Accept"] = "application/rss+xml, application/xml;q=0.9, */*;q=0.8"
-
-    def _fetch_with_playwright(self, url: str) -> Optional[bytes]:
-        """
-        Fallback method to fetch content using Playwright when requests fails with 403.
-        """
-        logger.info(f"Attempting Playwright fallback for: {url}")
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
-                # Create a context with the same User-Agent
-                context = browser.new_context(user_agent=self.headers["User-Agent"])
-                page = context.new_page()
-                
-                # Navigate and wait for some content or network idle
-                response = page.goto(url, wait_until="networkidle", timeout=self.timeout * 1000)
-                
-                if response and response.status == 200:
-                    content = page.content().encode('utf-8')
-                    browser.close()
-                    return content
-                else:
-                    status = response.status if response else "No response"
-                    logger.error(f"Playwright fallback failed for {url} with status: {status}")
-                    browser.close()
-                    return None
-        except Exception as e:
-            logger.error(f"Error in Playwright fallback for {url}: {e}")
-            return None
-
 
 
     def fetch_articles(self) -> List[OpenAIArticle]:
@@ -171,7 +128,6 @@ class OpenAIScraper:
         and populates the markdown_content field.
         Uses specific selectors for OpenAI blog to ensure high quality content.
         """
-        converter = DocumentConverter()
         
         for article in articles:
             try:
@@ -223,14 +179,12 @@ class OpenAIScraper:
                 # If no specific container found, use the whole body or article content
                 target_html = str(main_container) if main_container else content.decode('utf-8', errors='ignore')
 
-                logger.info(f"Converting with Docling: {article.title}")
-                result = converter.convert_string(target_html, format=InputFormat.HTML)
-                article.markdown_content = result.document.export_to_markdown()
+                logger.info(f"Converting with html-to-markdown: {article.title}")
+                article.markdown_content = html_to_markdown.convert(target_html)
 
                 if not article.markdown_content or len(article.markdown_content.strip()) < 50:
                     logger.warning(f"Extracted content too short for {article.title}, attempting full page conversion.")
-                    result_full = converter.convert_string(content.decode('utf-8', errors='ignore'), format=InputFormat.HTML)
-                    article.markdown_content = result_full.document.export_to_markdown()
+                    article.markdown_content = html_to_markdown.convert(content.decode('utf-8', errors='ignore'))
 
                 logger.info(f"Conversion successful for: {article.title}")
             except Exception as e:

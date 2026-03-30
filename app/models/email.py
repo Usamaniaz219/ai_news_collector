@@ -7,3 +7,4 @@ class EmailContent(BaseModel):
     subject: str
     body: str
     recipient: str
+    article_ids: list[int] = []

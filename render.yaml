@@ -5,8 +5,9 @@ databases:
     region: oregon
 
 services:
+  # 🔁 Cron Job (runs your AI collector daily)
   - type: cron
-    name: ai-news-collector
+    name: ai-news-collector-cron
     runtime: python
     region: oregon
     plan: free
@@ -14,26 +15,59 @@ services:
     schedule: "0 0 * * *"
     buildCommand: pip install uv && uv pip install -r pyproject.toml
     startCommand: uv run main.py
+
     envVars:
-      # --- Production database (auto-provided by Render) ---
       - key: DATABASE_URL
         fromDatabase:
           name: ai-news-db
           property: connectionString
 
-      # --- LLM Configuration ---
       - key: LLM_PROVIDER
         value: gemini
       - key: LLM_MODEL
         value: gemini-2.5-flash
 
-      # --- API Keys (set via Render dashboard) ---
       - key: OPENAI_API_KEY
         sync: false
       - key: GEMINI_API_KEY
         sync: false
 
-      # --- Email / SMTP Configuration ---
+      - key: SMTP_SERVER
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USERNAME
+        value: usama@zoneomics.com
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: RECIPIENT_EMAIL
+        value: usamaniaz219@gmail.com
+
+
+  # 🌐 Web Service (API / dashboard)
+  - type: web
+    name: ai-news-collector-api
+    runtime: docker
+    region: oregon
+    plan: free
+    branch: deployment
+
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-news-db
+          property: connectionString
+
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
       - key: SMTP_SERVER
         value: smtp.gmail.com
       - key: SMTP_PORT

@@ -148,4 +148,3 @@ To add a new data source:
 3. Call your scraper directly inside `app/runner.py`'s `run_scrapers()` function.
 
 ---
-*Built with ❤️ for AI Enthusiasts.*

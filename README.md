@@ -67,7 +67,7 @@ graph TD
 
 ```bash
 # Clone the repository
-git clone https://github.com/Usamaniaz219/ai_news_collector.git
+git clone https://github.com/Usamaniaz219/ai_news_collector/tree/main
 cd ai_news_collector
 
 # Create a virtual environment and install dependencies from pyproject.toml

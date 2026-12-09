@@ -12,3 +12,9 @@ wheels/
 # Environment files
 .env
 docker/.env
+
+# Personal profile (copy app/data/user_profile.example.json)
+app/data/user_profile.json
+
+# Editor files
+*.code-workspace

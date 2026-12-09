@@ -17,10 +17,18 @@ def load_user_profile() -> UserProfile:
     """
     Loads the user profile from the data directory.
     """
-    profile_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "user_profile.json")
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    profile_path = os.path.join(data_dir, "user_profile.json")
     if not os.path.exists(profile_path):
-        logger.error(f"User profile not found at {profile_path}")
-        raise FileNotFoundError(f"User profile not found at {profile_path}")
+        example_path = os.path.join(data_dir, "user_profile.example.json")
+        if not os.path.exists(example_path):
+            logger.error(f"User profile not found at {profile_path}")
+            raise FileNotFoundError(f"User profile not found at {profile_path}")
+        logger.warning(
+            f"{profile_path} not found, using {example_path}. "
+            "Copy it to user_profile.json and add your own details."
+        )
+        profile_path = example_path
     
     with open(profile_path, "r") as f:
         data = json.load(f)

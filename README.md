@@ -66,7 +66,7 @@ ai_news_collector/
 │   ├── services/              # Orchestration for each pipeline stage and SMTP sending
 │   ├── database/              # SQLAlchemy models, session, repository, table creation
 │   ├── models/                # Pydantic models (curated feed, email, user profile)
-│   └── data/user_profile.json # Your interests, used for ranking
+│   └── data/user_profile.example.json # Template for your interests, used for ranking
 ├── docker/
 │   └── docker-compose.yml     # PostgreSQL service
 ├── tests/                     # Unit test and verification scripts
@@ -130,7 +130,13 @@ uv run python -m database.create_tables
 
 ### 4. Set your profile
 
-Edit `app/data/user_profile.json`. The digest is sent to the `email` in this file, and the curator ranks articles using the rest:
+Copy the example profile and fill in your details. `user_profile.json` is git-ignored, so your email stays private:
+
+```bash
+cp app/data/user_profile.example.json app/data/user_profile.json
+```
+
+The digest is sent to the `email` in this file, and the curator ranks articles using the rest:
 
 ```json
 {

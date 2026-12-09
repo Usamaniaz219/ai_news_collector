@@ -1,5 +1,11 @@
 # AI News Collector
 
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
+[![LLMs: OpenAI | Gemini | DeepSeek](https://img.shields.io/badge/LLMs-OpenAI%20%7C%20Gemini%20%7C%20DeepSeek-412991)](#features)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A multi-agent pipeline that collects the latest AI news, summarizes it with an LLM, ranks it against your personal interests, and emails you a daily digest of the top stories.
 
 It pulls from YouTube channels, the Anthropic news feed and the OpenAI news feed, stores everything in PostgreSQL, and uses three LLM agents (digest, curator and email) to turn raw content into a short, personalized briefing.
@@ -171,3 +177,6 @@ PYTHONPATH=app uv run python -m unittest tests/test_email_sender.py
 
 The other scripts in `tests/` (`verify_scrapers.py`, `verify_curator.py`, `check_docling.py`, `debug_scraper.py`) are manual checks that call live feeds and APIs.
 
+## License
+
+Released under the [MIT License](LICENSE).

@@ -2,7 +2,7 @@
 
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)](https://playwright.dev/)
+[![Playwright](https://img.shields.io/badge/Playwright-2EAD33)](https://playwright.dev/)
 [![LLMs: OpenAI | Gemini | DeepSeek](https://img.shields.io/badge/LLMs-OpenAI%20%7C%20Gemini%20%7C%20DeepSeek-412991)](#features)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 

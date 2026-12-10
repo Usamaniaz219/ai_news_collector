@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from models.email import EmailContent
 from services.email_sender import send_email
 import config

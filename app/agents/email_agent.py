@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from typing import List, Optional
+from typing import List
 
 from models.curator import RankedArticle
 from models.email import EmailContent
@@ -34,27 +34,7 @@ class EmailAgent:
         """
         Generates a personalized introduction using the LLM provider.
         """
-        system_prompt = "You are an AI assistant that writes engaging and concise daily email digests for AI professionals."
-        user_prompt = (
-            f"Write a personalized introduction for a daily AI news digest.\n"
-            f"User Name: {user_name}\n"
-            f"Date: {date_str}\n"
-            f"Context: This is a daily digest featuring the top 5 AI news stories.\n"
-            f"Return a short introduction (2-4 sentences)."
-        )
-
         try:
-            # Reusing the provider abstraction. Note: generate_summary returns a dict, 
-            # but we need a string here. We might need a more general method in LLMProvider 
-            # or just use the existing one if it fits. 
-            # Looking at llm_provider.py, it expects JSON for 'generate_summary'.
-            # I'll use a direct call if possible or assume we can parse it.
-            # Actually, I'll add a 'generate_text' method to LLMProvider for general use.
-            
-            # For now, I'll implement a fallback and try to use the provider.
-            # If I can't modify LLMProvider easily, I'll just use a template or try to fit it.
-            # Let's check if I can add 'generate_text' to LLMProvider.
-            
             response = self.llm_provider.generate_introduction(user_name, date_str)
             return response
             

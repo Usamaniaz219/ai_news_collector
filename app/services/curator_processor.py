@@ -2,13 +2,11 @@ import json
 import logging
 import os
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
 
 from database.models import Digest
 from models.user_profile import UserProfile
-from models.curator import CuratedFeed, RankedArticle
+from models.curator import CuratedFeed
 from agents.curator_agent import CuratorAgent
 
 logger = logging.getLogger(__name__)

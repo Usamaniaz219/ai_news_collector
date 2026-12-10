@@ -1,4 +1,3 @@
-import io
 import logging
 import requests
 from curl_cffi import requests as curl_requests
@@ -8,8 +7,7 @@ from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from pydantic import BaseModel
 from docling.document_converter import DocumentConverter
-from docling.datamodel.base_models import DocumentStream
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
 from docling.datamodel.base_models import InputFormat
 

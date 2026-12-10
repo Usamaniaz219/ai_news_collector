@@ -1,7 +1,5 @@
 import sys
 import os
-from sqlalchemy.orm import Session
-from datetime import datetime, timezone
 
 # Add app directory to path
 sys.path.insert(0, os.path.join(os.getcwd(), "app"))

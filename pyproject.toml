@@ -20,3 +20,13 @@ dependencies = [
     "youtube-transcript-api>=1.2.4",
     "markdown>=3.7.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+# The app imports its modules relative to app/ (e.g. "from config import ...")
+pythonpath = ["app", "."]
+testpaths = ["tests"]

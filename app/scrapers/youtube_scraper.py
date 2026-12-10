@@ -1,7 +1,6 @@
 import requests
 import re
 import logging
-import datetime
 from typing import Optional, List
 from pydantic import BaseModel
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -14,7 +13,6 @@ from youtube_transcript_api._errors import (
 
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-import requests
 
 
 
@@ -101,8 +99,6 @@ class YouTubeScraper:
                 if any(elem is None for elem in [title_elem, link_elem, id_elem, published_elem]):
                     continue
 
-                title = title_elem.text
-                link = link_elem.attrib['href']
                 video_id = id_elem.text.split(':')[-1]
                 published_text = published_elem.text
                 published_at = datetime.fromisoformat(published_text.replace('Z', '+00:00'))

@@ -2,7 +2,6 @@ import smtplib
 import logging
 import markdown
 from email.message import EmailMessage
-from typing import Optional
 
 import config
 from models.email import EmailContent

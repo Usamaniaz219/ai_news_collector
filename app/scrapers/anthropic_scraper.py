@@ -1,6 +1,4 @@
-import io
 import logging
-import requests
 from curl_cffi import requests as curl_requests
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
@@ -8,8 +6,7 @@ from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from pydantic import BaseModel
 from docling.document_converter import DocumentConverter
-from docling.datamodel.base_models import DocumentStream
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
 from docling.datamodel.base_models import InputFormat
 
@@ -139,7 +136,6 @@ class AnthropicScraper:
                         continue
 
                     summary = desc_elem.text.strip() if (desc_elem is not None and desc_elem.text) else None
-                    print("summary",summary)
                     article = AnthropicArticle(
                         title=title,
                         link=link,

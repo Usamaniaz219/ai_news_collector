@@ -1,6 +1,5 @@
 from datetime import datetime
 import logging
-from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from database.models import YouTubeVideo, OpenAIArticle, AnthropicArticle
 from database.session import SessionLocal

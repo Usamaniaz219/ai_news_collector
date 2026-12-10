@@ -1,8 +1,7 @@
 import sys
 import os
-import io
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 # Add the root directory to sys.path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -37,7 +36,7 @@ def debug_anthropic():
             print("ERROR: markdown_content is None.")
 
     try:
-        from bs4 import BeautifulSoup
+        from bs4 import BeautifulSoup  # noqa: F401 - availability check
         print("bs4 imported successfully.")
     except ImportError:
         print("ERROR: bs4 is NOT installed.")

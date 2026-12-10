@@ -1,5 +1,6 @@
 # AI News Collector
 
+[![CI](https://github.com/Usamaniaz219/ai_news_collector/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Usamaniaz219/ai_news_collector/actions/workflows/ci.yml)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Playwright](https://img.shields.io/badge/Playwright-2EAD33)](https://playwright.dev/)
@@ -75,7 +76,7 @@ ai_news_collector/
 │   └── data/user_profile.example.json # Template for your interests, used for ranking
 ├── docker/
 │   └── docker-compose.yml     # PostgreSQL service
-├── tests/                     # Unit test and verification scripts
+├── tests/                     # Pytest suite and manual verification scripts
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -169,10 +170,16 @@ This scrapes the last 72 hours of content, generates digests, prints your ranked
 
 ## Tests
 
-The email sender has a unit test that mocks SMTP, so it sends nothing:
+```bash
+uv run pytest -v
+```
+
+The test suite fakes the LLM providers, SMTP and the network, so it needs no API keys and sends nothing. It covers the digest, curator and email agents (OpenAI, DeepSeek and Gemini response handling), the repository and the digest, curation and email services against a real database, and feed parsing in the YouTube, Anthropic and OpenAI scrapers.
+
+The database tests use a throwaway SQLite file by default. To run them against PostgreSQL, as CI does, set `TEST_DATABASE_URL`:
 
 ```bash
-PYTHONPATH=app uv run python -m unittest tests/test_email_sender.py
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ai_news_test uv run pytest -v
 ```
 
 The other scripts in `tests/` (`verify_scrapers.py`, `verify_curator.py`, `check_docling.py`, `debug_scraper.py`) are manual checks that call live feeds and APIs.
